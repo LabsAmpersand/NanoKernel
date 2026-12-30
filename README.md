@@ -1,79 +1,72 @@
-# NanoKernel
+<p align="center"><img src="docs/banner.jpg" width="100%" alt="NanoKernel, starts from 512 bytes, has Snake. An old low-poly computer in a dark room with a green snake crawling out of its screen. Work in progress."></p>
 
-> A tiny two-stage x86 operating system that boots from a 512-byte boot sector into a real interactive shell — with system-info tools and two built-in games. Written from scratch in NASM assembly.
+When an old PC turns on, it reads the first 512 bytes off the disk and does whatever they say. It doesn't check who wrote them, so we wrote them.
 
-![NanoKernel shell](docs/shell.png)
+Ours load the rest of NanoKernel, and then you get a command line, a few tools and two games. There's no Windows or Linux underneath. It's all x86 assembly.
 
-## Stack
+> [!NOTE]
+> NanoKernel is a work in progress. It boots and works, but there's plenty we still want it to run. Yes, we know about Doom.
 
-- **Language:** x86 real-mode assembly (NASM)
-- **Firmware interface:** BIOS interrupts — `int 0x10` (video), `int 0x16` (keyboard), `int 0x13` (disk), `int 0x15` (memory), `int 0x1A` (timer), `CPUID`
-- **I/O:** direct VGA text buffer (`0xB800`) + a 16550 UART serial console (COM1)
-- **Tooling:** [NASM](https://www.nasm.us/) to assemble, [QEMU](https://www.qemu.org/) to run
+![The NanoKernel command line](docs/shell.png)
 
-## Description
+## Try it
 
-NanoKernel started life as a single 512-byte boot-sector shell (still preserved in
-[`legacy/`](legacy/boot_shell.asm)). It has since grown into a **two-stage** system: a small boot
-sector (`boot/stage1.asm`) loads a larger second-stage kernel (`kernel/stage2.asm`) from disk and
-jumps to it. Stage 2 is a proper little text-mode environment — its own console with scrolling and
-colour, a command shell, BIOS-backed system-info commands, and two games — all in real mode,
-no OS underneath.
+Download `nanokernel.img` from the [latest release](https://github.com/LabsAmpersand/NanoKernel/releases/latest), install [QEMU](https://www.qemu.org/) (a computer inside your computer), and run:
 
-Every character printed is also mirrored to the serial port, so NanoKernel can be driven and
-scripted over COM1 as well as from the keyboard.
-
-## Features
-
-- **Two-stage bootloader** — a valid 512-byte boot sector that loads the kernel sector-by-sector (handling track/head boundaries) and hands off control.
-- **Text-mode console** — direct `0xB800` writes with a hardware cursor, line scrolling, backspace, and selectable colour.
-- **Command shell** with:
-  - `help` — list commands
-  - `echo <text>` — print text
-  - `clear` / `cls` — clear the screen
-  - `color <0-15>` — set the text colour
-  - `sysinfo` — CPU vendor via `CPUID`, RAM size via BIOS `int 15h/E801`, boot drive
-  - `mem` — full BIOS `E820` memory map (base / length / type)
-  - `about` — banner and credits
-  - `reboot` — restart via the 8042 controller
-  - `shutdown` — ACPI power-off (QEMU)
-- **Games:**
-  - `guess` — number-guessing game (1–100) with higher/lower feedback
-  - `snake` — a real-time text-mode snake with score, growing tail, and food
-
-![NanoKernel snake](docs/snake.png)
-
-## How to Build / Run
-
-You need `nasm` and `qemu`.
-
-```bash
-# build the bootable floppy image -> build/nanokernel.img
-./build.sh           # or: make
-
-# run it in QEMU
-make run             # or: qemu-system-i386 -drive file=build/nanokernel.img,format=raw,if=floppy
+```sh
+qemu-system-i386 -drive file=nanokernel.img,format=raw,if=floppy
 ```
 
-### Drive it over serial
+Type `help` and go from there.
 
-NanoKernel's shell reads from COM1 as well as the keyboard, so you can script it:
+## What you can type
 
-```bash
+| Command | What it does |
+|---|---|
+| `help` | lists the commands |
+| `echo <text>` | says it back to you |
+| `clear` or `cls` | clears the screen |
+| `color <0-15>` | changes the text colour |
+| `sysinfo` | shows the processor, memory and boot drive |
+| `mem` | shows the full memory map |
+| `snake` | plays Snake |
+| `guess` | guess a number from 1 to 100 |
+| `about` | says who made it |
+| `reboot` | starts again |
+| `shutdown` | turns it off (in QEMU) |
+
+![Snake running on NanoKernel](docs/snake.png)
+
+## Build it yourself
+
+You need [NASM](https://www.nasm.us/) and QEMU.
+
+```sh
+make        # or ./build.sh, makes build/nanokernel.img
+make run    # starts it in QEMU
+```
+
+## How it works
+
+| File | What it is |
+|---|---|
+| `boot/stage1.asm` | the 512 bytes that load everything else |
+| `kernel/stage2.asm` | the command line, tools and games |
+| `legacy/boot_shell.asm` | where it started: a whole shell in one 512-byte sector |
+
+It stays in 16-bit real mode, writes straight to the screen's memory, and asks the BIOS for the keyboard, disk and memory size.
+
+Everything it prints also goes out of the serial port, and you can type through it too, which makes it easy to script:
+
+```sh
 qemu-system-i386 -drive file=build/nanokernel.img,format=raw,if=floppy \
                  -display none -serial tcp:127.0.0.1:4455,server,nowait
-# then connect to 127.0.0.1:4455 and type commands
 ```
 
-## Project layout
-
-| Path | What it is |
-|------|------------|
-| `boot/stage1.asm` | 512-byte boot sector; loads and jumps to stage 2 |
-| `kernel/stage2.asm` | the mini-kernel: console, shell, sysinfo, games |
-| `build.sh` / `Makefile` | assemble the two stages into a bootable image |
-| `legacy/boot_shell.asm` | the original single-sector shell NanoKernel grew from |
+Then connect to `127.0.0.1:4455` and type commands.
 
 ## License
 
-Released under the [MIT License](LICENSE).
+[MIT](LICENSE). Made by [Ampersand Labs](https://github.com/LabsAmpersand).
+
+What should it run next? Tell us on [Instagram](https://www.instagram.com/mpersandlabs/).
